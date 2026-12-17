@@ -1,6 +1,6 @@
 // Bicycle: state uses driver/passenger ids so a second human can take either seat later.
 const COLORS = [0xc0392b, 0x2e7d6b, 0x2f5fa8, 0xe0a82e, 0x6b4a8a, 0x3a3a40];
-const bike = load('manor-bike') || { x:126, y:131, dir:0, color:0, driver:null, passenger:null };
+const bike = load('manor3-bike') || { x:22, y:27, dir:0, color:0, driver:null, passenger:null };
 const basePreload = Manor.prototype.preload, baseCreate = Manor.prototype.create, baseUpdate = Manor.prototype.update, baseUse = Manor.prototype.use;
 Manor.prototype.preload = function () {
   basePreload.call(this);
@@ -8,7 +8,7 @@ Manor.prototype.preload = function () {
 };
 Manor.prototype.create = function () {
   baseCreate.call(this);
-  this.mate = { ...(load('manor-mate') || {x:this.p.x-1, y:this.p.y}) };
+  this.mate = { ...(load('manor3-mate') || {x:this.p.x-1, y:this.p.y}) };
   this.friend = this.add.image(0, 0, 'hero').setOrigin(.5,.93).setTint(0x9fd8b8);
   this.bikeParts = ['bike_base','bike_paint','bike_riders'].map(k => this.add.sprite(0, 0, k, 0).setOrigin(.5, 78/96));
   this.spin = 0; this.turn = 0; this.busy = false;
@@ -17,7 +17,7 @@ Manor.prototype.create = function () {
   document.getElementById('bike').onclick = () => this.ride();
   document.getElementById('paint').onclick = () => this.paint();
 };
-Manor.prototype.paint = function () { bike.color = (bike.color+1) % COLORS.length; save('manor-bike', bike); };
+Manor.prototype.paint = function () { bike.color = (bike.color+1) % COLORS.length; save('manor3-bike', bike); };
 Manor.prototype.use = function () { if (!bike.driver) baseUse.call(this); };
 Manor.prototype.ride = function () {
   if (this.busy || !this.scene.isActive()) return;
@@ -37,7 +37,7 @@ Manor.prototype.ride = function () {
       bike.driver = 'player'; bike.passenger = Math.hypot(this.mate.x-this.p.x, this.mate.y-this.p.y) < 4 ? 'partner' : null;
       this.p.x = bike.x; this.p.y = bike.y;
     }
-    save('manor-bike', bike); save('manor-pos', this.p); save('manor-mate', this.mate);
+    save('manor3-bike', bike); save('manor3-pos', this.p); save('manor3-mate', this.mate);
   }, onComplete: () => this.busy = false });
 };
 Manor.prototype.update = function (time, ms) {
@@ -49,7 +49,7 @@ Manor.prototype.update = function (time, ms) {
       if (!blocked(this.p.x+dx*.75, this.p.y)) this.p.x += dx*.75; // faster than walking
       if (!blocked(this.p.x, this.p.y+dy*.75)) this.p.y += dy*.75;
       this.spin += ms/90;
-      const want = (Math.round(Math.atan2((dx+dy)*16, (dx-dy)*32) / (Math.PI/4)) + 8) % 8;
+      const want = (Math.round(Math.atan2(dy, dx) / (Math.PI/4)) + 8) % 8;
       if (want !== bike.dir && (this.turn += ms) > 60) { bike.dir = (bike.dir + (((want-bike.dir+8)%8) <= 4 ? 1 : 7)) % 8; this.turn = 0; }
       bike.x = this.p.x; bike.y = this.p.y;
     }
@@ -69,5 +69,5 @@ Manor.prototype.update = function (time, ms) {
   this.hero.setVisible(!bike.driver);
   const mx = sx(this.mate.x, this.mate.y), my = sy(this.mate.x, this.mate.y);
   this.friend.setVisible(!bike.passenger).setPosition(mx, my).setDepth(my);
-  if ((this.keep = (this.keep || 0) + ms) > 1000) { save('manor-bike', bike); save('manor-mate', this.mate); save('manor-pos', this.p); this.keep = 0; }
+  if ((this.keep = (this.keep || 0) + ms) > 1000) { save('manor3-bike', bike); save('manor3-mate', this.mate); save('manor3-pos', this.p); this.keep = 0; }
 };

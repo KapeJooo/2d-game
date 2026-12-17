@@ -1,8 +1,21 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Our Manor</title><style>body{margin:0;background:#1d2a1c;overflow:hidden;font:14px monospace;color:#f3e6c4;touch-action:none}
-#ui{position:fixed;right:8px;bottom:8px;display:flex;gap:6px}button{font:inherit;width:44px;height:44px;background:#6b4a2b;color:#f3e6c4;border:2px solid #c9a15a}
-#tip{position:fixed;left:8px;top:8px;background:#1d2a1ccc;padding:6px}</style></head><body>
-<div id="tip">WASD, arrows or tap to walk. E: door. B: ride or park. C: bike color.</div>
-<div id="ui"><button id="bike">B</button><button id="paint">C</button><button id="out">−</button><button id="in">+</button><button id="use">E</button></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Our Manor</title><style>
+html,body,#game{margin:0;width:100%;height:100%;overflow:hidden;background:#24361f;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;font:14px system-ui;color:#f7ecd0}
+body{position:fixed;inset:0}button,select{font:inherit;min-width:52px;min-height:52px;border-radius:12px;background:#6b4a2bdd;color:#f7ecd0;border:2px solid #d9b56a;touch-action:manipulation}
+.bar{position:fixed;display:flex;gap:8px;right:calc(10px + env(safe-area-inset-right))}
+#top{top:calc(10px + env(safe-area-inset-top))}#act{bottom:calc(14px + env(safe-area-inset-bottom))}
+#joy{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#0004;border:2px solid #d9b56a;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#d9b56add;pointer-events:none}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#3b2c1e;border:2px solid #d9b56a;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(80vw,280px)}
+[hidden]{display:none!important}
+@media (orientation:portrait){#act{bottom:calc(150px + env(safe-area-inset-bottom))}}
+@media (hover:hover) and (pointer:fine){#joy{display:none}}
+</style></head><body><div id="game"></div>
+<div class="bar" id="top"><button id="bagBtn">Bag</button><button id="menuBtn">Menu</button></div>
+<div class="bar" id="act"><button id="paint">Color</button><button id="bike">Bike</button><button id="use">Door</button></div>
+<div id="joy"><div id="knob"></div></div>
+<div class="panel" id="menu" hidden><b>Paused</b><label>Graphics <select id="quality"><option>low</option><option>medium</option><option>high</option></select></label><label><input type="checkbox" id="tap"> Tap to move</label><button id="full">Fullscreen</button><button class="close">Resume</button></div>
+<div class="panel" id="bag" hidden><b>Bag</b><span>Empty. Collecting items isn’t built yet.</span><button class="close">Close</button></div>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 <script src="world.js"></script><script src="assets.js"></script><script src="main.js"></script><script src="bike.js"></script></body></html>

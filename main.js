@@ -1,97 +1,139 @@
-const sx = (x, y) => (x-y)*32, sy = (x, y) => (x+y)*16, C = 12, LIFT = 40;
+const sx = x => x*32, sy = (x, y) => y*32;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const $ = id => document.getElementById(id);
+const opts = { quality:'medium', tap:true, ...load('manor3-opts') };
+const stick = { x:0, y:0 };
 
 class Manor extends Phaser.Scene {
   preload() { preloadArt(this); }
   create() {
-    makeTextures(this);
-    this.chunks = new Map(); this.p = load('manor-pos') || {x:128, y:131}; this.goal = null; this.tick = 0;
-    this.add.image(sx(125,124)-128, sy(125,124)-166, 'house').setOrigin(0).setDepth(sy(125,128));
-    this.hero = this.add.image(0, 0, 'hero').setOrigin(.5, .93);
-    this.cameras.main.startFollow(this.hero, true, .12, .12).setZoom(1.25);
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT');
-    this.input.keyboard.on('keydown-E', () => this.use());
-    document.getElementById('use').onclick = () => this.scene.isActive() ? this.use() : this.game.events.emit('leave');
-    const zoom = d => this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom + d, .75, 2.5));
-    document.getElementById('in').onclick = () => zoom(.25);
-    document.getElementById('out').onclick = () => zoom(-.25);
-    this.input.on('wheel', (a, b, c, dy) => zoom(dy > 0 ? -.25 : .25));
-    this.input.on('pointerdown', q => { const a = q.worldX/32, b = q.worldY/16; this.goal = {x:(a+b)/2, y:(b-a)/2}; });
-    this.bugs = Array.from({length:6}, (_, i) => this.add.rectangle(0, 0, 4, 3, i%2 ? 0xf1d15a : 0xf4f0ff).setDepth(1e6));
-    this.clouds = [0,1,2].map(() => this.add.ellipse(0, 0, 420, 190, 0x102010, .1).setDepth(9e5));
-  }
-  use() { if (Math.hypot(this.p.x-128, this.p.y-128.5) < 2) { this.goal = null; this.scene.switch('inside'); } }
-  build(cx, cy) {
-    const list = [];
-    for (let x = cx*C; x < (cx+1)*C; x++) for (let y = cy*C; y < (cy+1)*C; y++) {
-      if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue;
-      const up = high(x, y) ? LIFT : 0, X = sx(x,y), Y = sy(x,y) - up, t = terrain(x, y);
-      const ground = this.add.image(X, Y, t === 'water' ? 'water0' : t).setDepth(-1e6 + sy(x,y));
-      if (t === 'water') ground.water = true;
-      list.push(ground);
-      if (up && !high(x, y+1)) {
-        const f = this.add.image(X, Y-16, t === 'water' ? 'fall0' : 'cliff').setOrigin(.5, 0).setDepth(t === 'water' ? -5e5 : sy(x,y));
-        f.fall = t === 'water'; list.push(f);
-      }
+    this.p = load('manor3-pos') || {x:24, y:27}; this.goal = null; this.pinch = 0;
+    this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-1e6);
+    this.tall = [];
+    const part = (k, x, y) => this.add.image(x, y, k).setOrigin(0);
+    const walls = [part('h_walls',8,100), part('h_found',4,178), part('h_porch',0,188), part('h_stairs',76,208)];
+    const wins = [24,144].map(x => this.add.sprite(x, 116, 'h_window', 0).setOrigin(0));
+    this.door = this.add.sprite(92, 122, 'h_door', 0).setOrigin(0); this.doorF = 0;
+    this.house = this.add.container(656, 520, [...walls, ...wins, this.door, ...[10,74,138,202].map(x => part('h_column',x,104)), part('h_roof',-8,4)]).setDepth(736);
+    this.sway = []; this.ripples = [];
+    for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) {
       const o = objectAt(x, y);
       if (o) {
-        const s = this.add.image(X, Y+8, o.type).setOrigin(.5, .92).setDepth(Y+up).setScale(.85 + rand(x,y,8)*.3).setFlipX(rand(x,y,6) < .5);
-        s.sway = ['coconut','bamboo','banana','tuft'].includes(o.type); list.push(s);
+        const s = this.add.image(sx(x,y), sy(x,y)+8, o.type).setOrigin(.5,.92).setDepth(sy(x,y)).setScale(.75 + rand(x,y,8)*.45).setFlipX(rand(x,y,6) < .5);
+        if (s.height > 80) this.tall.push(s);
+        if (['coconut','bamboo','banana','tuft'].includes(o.type)) this.sway.push(s);
       }
+      if (riverDist(x, y) < 1.2 && y > cliffY(x)+1 && rand(x,y,9) < .5) this.ripples.push(this.add.sprite(sx(x,y), sy(x,y), 'ripple', 0).setDepth(-9e5));
     }
-    return list;
+    const bx = riverX(30)*32;
+    this.add.image(bx, 960, 'bridge').setDepth(-8e5);
+    this.add.image(bx, 960, 'railf').setDepth(31*32);
+    this.hero = this.add.image(0, 0, 'hero').setOrigin(.5,.93);
+    const cam = this.cameras.main.startFollow(this.hero, true, .15, .15).setZoom(load('manor3-zoom') || 1.5);
+    cam.setBounds(0, 0, 1536, 1536);
+    this.zoom = z => { cam.setZoom(Phaser.Math.Clamp(z, .8, 3)); save('manor3-zoom', cam.zoom); };
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT');
+    this.input.keyboard.on('keydown-E', () => this.use());
+    this.input.on('wheel', (a,b,c,dy) => this.zoom(cam.zoom * (dy > 0 ? .9 : 1.1)));
+    let multi = false;
+    this.input.on('pointerdown', () => { if (this.input.pointer1.isDown && this.input.pointer2.isDown) multi = true; });
+    this.input.on('pointerup', q => {
+      if (!multi && opts.tap && q.getDistance() < 12) { this.goal = {x:q.worldX/32, y:q.worldY/32}; }
+      if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) { multi = false; this.pinch = 0; }
+    });
+    $('use').onclick = () => this.scene.isActive() ? this.use() : this.game.events.emit('leave');
   }
-  stream() {
-    const v = this.cameras.main.worldView, keep = new Set(), pcx = this.p.x/C|0, pcy = this.p.y/C|0;
-    for (let cx = pcx-5; cx <= pcx+5; cx++) for (let cy = pcy-5; cy <= pcy+5; cy++) {
-      const X = sx((cx+.5)*C, (cy+.5)*C), Y = sy((cx+.5)*C, (cy+.5)*C);
-      if (Math.abs(X - (v.centerX || sx(this.p.x,this.p.y))) > (v.width || innerWidth)/2 + C*40 || Math.abs(Y - (v.centerY || sy(this.p.x,this.p.y))) > (v.height || innerHeight)/2 + C*24) continue;
-      const k = cx + ',' + cy; keep.add(k);
-      if (!this.chunks.has(k)) this.chunks.set(k, this.build(cx, cy));
-    }
-    this.chunks.forEach((list, k) => { if (!keep.has(k)) { list.forEach(s => s.destroy()); this.chunks.delete(k); } });
-  }
+  nearDoor() { return Math.hypot(this.p.x-24, this.p.y-23.8) < 1.8; }
+  use() { if (this.nearDoor()) { this.goal = null; this.scene.switch('inside'); } }
   update(time, ms) {
-    const dt = Math.min(ms, 50)/1000, k = this.keys;
-    const ix = (k.D.isDown||k.RIGHT.isDown) - (k.A.isDown||k.LEFT.isDown), iy = (k.S.isDown||k.DOWN.isDown) - (k.W.isDown||k.UP.isDown);
+    const dt = Math.min(ms,50)/1000, k = this.keys, a = this.input.pointer1, b = this.input.pointer2;
+    if (a.isDown && b.isDown) {
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if (this.pinch) this.zoom(this.cameras.main.zoom * d/this.pinch);
+      this.pinch = d; this.goal = null;
+    }
+    const ix = (k.D.isDown||k.RIGHT.isDown) - (k.A.isDown||k.LEFT.isDown) || stick.x;
+    const iy = (k.S.isDown||k.DOWN.isDown) - (k.W.isDown||k.UP.isDown) || stick.y;
     let dx = 0, dy = 0;
-    if (ix || iy) { this.goal = null; dx = ix + 2*iy; dy = 2*iy - ix; }
-    else if (this.goal) { dx = this.goal.x - this.p.x; dy = this.goal.y - this.p.y; if (Math.hypot(dx, dy) < .15) this.goal = null; }
+    if (ix || iy) { this.goal = null; dx = ix; dy = iy; }
+    else if (this.goal) { dx = this.goal.x-this.p.x; dy = this.goal.y-this.p.y; if (Math.hypot(dx,dy) < .15) this.goal = null; }
     const l = Math.hypot(dx, dy);
     if (l > .1) {
       const nx = this.p.x + dx/l*4*dt, ny = this.p.y + dy/l*4*dt;
       if (!blocked(nx, this.p.y)) this.p.x = nx;
       if (!blocked(this.p.x, ny)) this.p.y = ny;
     }
-    const X = sx(this.p.x, this.p.y), Y = sy(this.p.x, this.p.y);
+    const X = sx(this.p.x,this.p.y), Y = sy(this.p.x,this.p.y);
     this.hero.setPosition(X, Y - (l > .1 ? Math.abs(Math.sin(time/90))*3 : 0)).setDepth(Y);
-    this.stream();
-    const frame = (time/220|0) % 3;
-    this.chunks.forEach(list => list.forEach(s => {
-      if (s.water) s.setTexture('water'+frame);
-      else if (s.fall) s.setTexture('fall'+frame);
-      else if (s.sway) s.rotation = Math.sin(time/900 + s.x)*.025;
-    }));
-    this.bugs.forEach((b, i) => b.setPosition(X + Math.sin(time/(900+i*130) + i)*180, Y - 40 + Math.cos(time/700 + i*2)*90).setScale(1, Math.sin(time/60+i) > 0 ? 1 : .4));
-    this.clouds.forEach((c, i) => c.setPosition(X - 900 + (time/40 + i*700) % 1800, Y + (i-1)*260));
-    if ((this.tick += dt) > 2) { save('manor-pos', this.p); this.tick = 0; }
+    this.tall.forEach(s => s.setAlpha(s.depth > Y && Math.abs(s.x-X) < s.displayWidth*.45 && Y > s.depth - s.displayHeight ? .45 : 1));
+    this.house.setAlpha(Y < 736 && Y > 520 && Math.abs(X-768) < 112 ? .45 : 1);
+    this.doorF = Phaser.Math.Clamp(this.doorF + (this.nearDoor() ? dt : -dt)*10, 0, 3); this.door.setFrame(Math.round(this.doorF));
+    const low = opts.quality === 'low';
+    this.ripples.forEach((r, i) => r.setVisible(!low && (opts.quality === 'high' || i%2 === 0)).setFrame(((time/200|0) + i) % 4));
+    this.sway.forEach(s => s.rotation = low ? 0 : Math.sin(time/900 + s.x)*.025);
+    $('use').style.opacity = this.nearDoor() ? 1 : .45;
   }
 }
 
-class Inside extends Phaser.Scene { // empty on purpose: furniture comes later
+class Inside extends Phaser.Scene { // empty, walkable room
   constructor() { super('inside'); }
   create() {
-    this.add.image(-200, -120, 'interior').setOrigin(0);
-    this.add.text(0, 230, 'Your empty home. Press E to go outside.', {font:'14px monospace', color:'#f3e6c4'}).setOrigin(.5);
-    this.cameras.main.centerOn(0, 60);
-    const leave = () => this.scene.switch('default');
+    this.add.rectangle(0, 0, 320, 288, 0x5c3e2c).setOrigin(0);
+    this.add.tileSprite(10, 100, 300, 176, 'i_floor').setOrigin(0);
+    this.add.tileSprite(10, 10, 300, 92, 'i_wall').setOrigin(0);
+    [0,308].forEach(x => this.add.tileSprite(x, 8, 12, 272, 'i_trim').setOrigin(0));
+    this.add.tileSprite(160, 6, 320, 12, 'i_trim').setAngle(0);
+    [44,212].forEach(x => { const w = this.add.sprite(x, 22, 'h_window', 0).setOrigin(0).setInteractive(); w.on('pointerdown', () => w.setFrame(w.frame.name ? 0 : 1)); });
+    this.door = this.add.sprite(160, 279, 'i_door', 0); this.doorF = 0;
+    this.me = this.add.image(160, 250, 'hero').setOrigin(.5,.93);
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT');
+    this.input.on('pointerup', q => { if (opts.tap) this.goal = {x:q.worldX, y:q.worldY}; });
+    const fit = () => this.cameras.main.setZoom(Math.min(2.5, this.scale.width/340, this.scale.height/310)).centerOn(160, 144);
+    fit(); this.scale.on('resize', fit);
+    const leave = () => { if (!this.scene.isActive()) return; if (this.me.y < 235) return; this.goal = null; this.me.setPosition(160, 250); this.scene.switch('default'); };
     this.input.keyboard.on('keydown-E', leave);
     this.game.events.on('leave', leave);
   }
+  update(time, ms) {
+    const k = this.keys, m = this.me;
+    let dx = (k.D.isDown||k.RIGHT.isDown) - (k.A.isDown||k.LEFT.isDown) || stick.x, dy = (k.S.isDown||k.DOWN.isDown) - (k.W.isDown||k.UP.isDown) || stick.y;
+    if (dx || dy) this.goal = null;
+    else if (this.goal && Math.hypot(this.goal.x-m.x, this.goal.y-m.y) > 4) { dx = this.goal.x-m.x; dy = this.goal.y-m.y; }
+    const l = Math.max(1, Math.hypot(dx, dy)), v = 128*Math.min(ms,50)/1000;
+    m.x = Phaser.Math.Clamp(m.x + dx/l*v, 22, 298); m.y = Phaser.Math.Clamp(m.y + dy/l*v, 112, 272);
+    this.doorF = Phaser.Math.Clamp(this.doorF + (m.y >= 235 ? 1 : -1)*ms/100, 0, 3); this.door.setFrame(Math.round(this.doorF));
+    $('use').style.opacity = m.y >= 235 ? 1 : .45;
+  }
 }
 
-const game = new Phaser.Game({ type: Phaser.AUTO, pixelArt: true, backgroundColor: '#1d2a1c',
+const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game', pixelArt: true, backgroundColor: '#24361f',
+  fps: opts.quality === 'low' ? { limit: 30 } : {}, input: { activePointers: 3 },
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: [] });
 game.scene.add('default', Manor, true);
 game.scene.add('inside', Inside, false);
+
+// joystick
+const moveStick = e => {
+  const r = $('joy').getBoundingClientRect(), x = (e.clientX-r.left)/r.width*2-1, y = (e.clientY-r.top)/r.height*2-1, l = Math.max(1, Math.hypot(x,y));
+  stick.x = Math.abs(x) > .15 ? x/l : 0; stick.y = Math.abs(y) > .15 ? y/l : 0;
+  $('knob').style.transform = `translate(${x/l*35}px,${y/l*35}px)`;
+};
+const stopStick = () => { stick.x = stick.y = 0; $('knob').style.transform = ''; };
+$('joy').onpointerdown = e => { $('joy').setPointerCapture(e.pointerId); moveStick(e); };
+$('joy').onpointermove = e => { if ($('joy').hasPointerCapture(e.pointerId)) moveStick(e); };
+$('joy').onpointerup = $('joy').onpointercancel = stopStick;
+
+// menus
+const open = id => { const d = $(id); d.hidden = !d.hidden; d.hidden ? game.resume() : game.pause(); };
+$('menuBtn').onclick = () => open('menu');
+$('bagBtn').onclick = () => open('bag');
+document.querySelectorAll('.close').forEach(b => b.onclick = () => open(b.parentElement.id));
+$('quality').value = opts.quality; $('tap').checked = opts.tap;
+$('quality').onchange = () => { opts.quality = $('quality').value; save('manor3-opts', opts); location.reload(); };
+$('tap').onchange = () => { opts.tap = $('tap').checked; save('manor3-opts', opts); };
+$('full').hidden = !document.documentElement.requestFullscreen;
+$('full').onclick = () => document.documentElement.requestFullscreen();
+const keep = () => { const m = game.scene.getScene('default'); if (m?.p) save('manor3-pos', m.p); stopStick(); };
+document.addEventListener('visibilitychange', keep); addEventListener('pagehide', keep); setInterval(keep, 2000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
