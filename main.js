@@ -31,7 +31,7 @@ class Manor extends Phaser.Scene {
     this.add.image(bx, 960, 'railf').setDepth(31*32);
     this.hero = this.add.image(0, 0, 'hero').setOrigin(.5,.93);
     const cam = this.cameras.main.startFollow(this.hero, true, .15, .15).setZoom(load('manor3-zoom') || 1.5);
-    cam.setBounds(0, 0, 1536, 1536);
+    cam.setBounds(0, 0, SIZE*32, SIZE*32);
     this.zoom = z => { cam.setZoom(Phaser.Math.Clamp(z, .8, 3)); save('manor3-zoom', cam.zoom); };
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT');
     this.input.keyboard.on('keydown-E', () => this.use());

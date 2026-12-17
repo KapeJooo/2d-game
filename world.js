@@ -1,5 +1,5 @@
 // World data and rules only. Shapes match make_world.py.
-const SIZE = 48;
+const SIZE = 64;
 const rand = (x, y, s = 0) => { let h = (x*374761393 + y*668265263 + s*982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const riverX = y => 36 + 2.5*Math.sin(y/6) + Math.sin(y/3);
 const riverDist = (x, y) => Math.abs(x - riverX(y));
