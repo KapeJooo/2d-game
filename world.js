@@ -9,7 +9,7 @@ const onBridge = (x, y) => Math.abs(y - 30) < .8 && riverDist(x, y) < 3.5;
 const state = { removed: {} };
 function objectAt(x, y) {
   const id = x + ':' + y;
-  if (state.removed[id] || riverDist(x, y) < 2 || pathDist(x, y) < 1.8 || (x > 17 && x < 30 && y > 17 && y < 30) || y < cliffY(x) + 1) return null;
+  if (state.removed[id] || riverDist(x, y) < 2 || pathDist(x, y) < 1.8 || (x > 17 && x < 31 && y > 14 && y < 30) || y < cliffY(x) + 1) return null;
   const r = rand(x, y, 1), edge = x < 4 || y > SIZE-5 || x > SIZE-5;
   let type = null;
   if (riverDist(x, y) < 3) type = r < .15 ? 'rock' : r < .4 ? 'tuft' : null;
@@ -23,6 +23,11 @@ function objectAt(x, y) {
 function blocked(x, y) {
   if (x < 1 || y < 1 || x > SIZE-2 || y > SIZE-2 || y < cliffY(x) + .5) return true;
   if (riverDist(x, y) < 1.9 && !onBridge(x, y)) return true;
-  if (x > 20.8 && x < 27.2 && y > 19 && y < 23.4) return true;
+  if (x > 18.8 && x < 29.2 && y > 14.5 && y < 21.7) return true;
+  // Porch can be entered through the central steps, not through its sides.
+  if (x > 18.65 && x < 29.35 && y >= 21.7 && y < 23.8 && (x < 19.05 || x > 28.95)) return true;
+  if (x > 18.65 && x < 29.35 && y >= 23.8 && y < 24.05 && (x < 22.55 || x > 25.45)) return true;
   return !!objectAt(Math.round(x), Math.round(y))?.solid;
 }
+
+function porchLift(x,y) { return x>19 && x<29 && y>=21.7 && y<24.8 ? Math.max(0, Math.min(5,(24.8-y)*5)) : 0; }

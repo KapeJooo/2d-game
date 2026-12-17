@@ -12,10 +12,13 @@ class Manor extends Phaser.Scene {
     this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-1e6);
     this.tall = [];
     const part = (k, x, y) => this.add.image(x, y, k).setOrigin(0);
-    const walls = [part('h_walls',8,100), part('h_found',4,178), part('h_porch',0,188), part('h_stairs',76,208)];
-    const wins = [24,144].map(x => this.add.sprite(x, 116, 'h_window', 0).setOrigin(0));
-    this.door = this.add.sprite(92, 122, 'h_door', 0).setOrigin(0); this.doorF = 0;
-    this.house = this.add.container(656, 520, [...walls, ...wins, this.door, ...[10,74,138,202].map(x => part('h_column',x,104)), part('h_roof',-8,4)]).setDepth(736);
+    // Separate facade and walkable porch layers; feet sort above porch.
+    this.add.image(600, 690, 'h_porch').setOrigin(0).setDepth(680);
+    this.add.image(720, 761, 'h_stairs').setOrigin(0).setDepth(680);
+    const walls = [part('h_walls',8,106)];
+    const wins = [34,238].map(x => this.add.sprite(x, 137, 'h_window', 0).setOrigin(0));
+    this.door = this.add.sprite(148, 159, 'h_door', 0).setOrigin(0); this.doorF = 0;
+    this.house = this.add.container(600, 465, [...walls, ...wins, this.door, part('h_roof',0,0)]).setDepth(690);
     this.sway = []; this.ripples = [];
     for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) {
       const o = objectAt(x, y);
@@ -44,7 +47,7 @@ class Manor extends Phaser.Scene {
     });
     $('use').onclick = () => this.scene.isActive() ? this.use() : this.game.events.emit('leave');
   }
-  nearDoor() { return Math.hypot(this.p.x-24, this.p.y-23.8) < 1.8; }
+  nearDoor() { return Math.hypot(this.p.x-24, this.p.y-22.0) < .95; }
   use() { if (this.nearDoor()) { this.goal = null; this.scene.switch('inside'); } }
   update(time, ms) {
     const dt = Math.min(ms,50)/1000, k = this.keys, a = this.input.pointer1, b = this.input.pointer2;
@@ -65,9 +68,9 @@ class Manor extends Phaser.Scene {
       if (!blocked(this.p.x, ny)) this.p.y = ny;
     }
     const X = sx(this.p.x,this.p.y), Y = sy(this.p.x,this.p.y);
-    this.hero.setPosition(X, Y - (l > .1 ? Math.abs(Math.sin(time/90))*3 : 0)).setDepth(Y);
+    this.hero.setPosition(X, Y - porchLift(this.p.x,this.p.y) - (l > .1 ? Math.abs(Math.sin(time/90))*3 : 0)).setDepth(Y);
     this.tall.forEach(s => s.setAlpha(s.depth > Y && Math.abs(s.x-X) < s.displayWidth*.45 && Y > s.depth - s.displayHeight ? .45 : 1));
-    this.house.setAlpha(Y < 736 && Y > 520 && Math.abs(X-768) < 112 ? .45 : 1);
+    this.house.setAlpha(Y < 690 && Y > 465 && Math.abs(X-768) < 168 ? .45 : 1);
     this.doorF = Phaser.Math.Clamp(this.doorF + (this.nearDoor() ? dt : -dt)*10, 0, 3); this.door.setFrame(Math.round(this.doorF));
     const low = opts.quality === 'low';
     this.ripples.forEach((r, i) => r.setVisible(!low && (opts.quality === 'high' || i%2 === 0)).setFrame(((time/200|0) + i) % 4));

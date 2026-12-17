@@ -1,5 +1,5 @@
 // Network first so updates arrive; cached copy when offline.
-const C = 'manor-v5-medium';
+const C = 'manor-v6-porch';
 const FILES = ['./','index.html','world.js','assets.js','main.js','bike.js','https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js',
   ...'ground ripple coconut banana mango jackfruit bamboo rock boulder bush flower tuft railf bridge hero h_roof h_walls h_found h_porch h_stairs h_column h_window h_door i_floor i_wall i_trim i_door bike_base bike_paint bike_riders'.split(' ').map(n => `assets/${n}.png`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
