@@ -18,7 +18,8 @@ function objectAt(x, y) {
   else if (r > .93) type = 'bush';
   else if (r > .89) type = 'flower';
   else if (r > .84) type = 'tuft';
-  return type && { id, type, x, y, solid: !['flower','tuft'].includes(type) };
+  else if (r > .65 && rand(x,y,17) > .25) type = 'tallgrass';
+  return type && { id, type, x, y, solid: !['flower','tuft','bush','tallgrass'].includes(type) };
 }
 function blocked(x, y) {
   if (x < 1 || y < 1 || x > SIZE-2 || y > SIZE-2 || y < cliffY(x) + .5) return true;
