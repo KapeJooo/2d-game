@@ -3,22 +3,24 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const $ = id => document.getElementById(id);
 const opts = { quality:'medium', tap:true, ...load('manor3-opts') };
+const houseLevel = load("manor7-level") === 2 ? 2 : 1;
+const extra = houseLevel === 2 ? 32 : 0;
 const stick = { x:0, y:0 };
 
 class Manor extends Phaser.Scene {
   preload() { preloadArt(this); }
   create() {
-    this.p = load('manor3-pos') || {x:24, y:27}; this.goal = null; this.pinch = 0;
+    this.p = load('manor3-pos') || {x:24, y:27}; if(blocked(this.p.x,this.p.y)) this.p={x:24,y:27}; this.goal = null; this.pinch = 0;
     this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-1e6);
     this.tall = [];
     const part = (k, x, y) => this.add.image(x, y, k).setOrigin(0);
     // Separate facade and walkable porch layers; feet sort above porch.
-    this.add.image(600, 690, 'h_porch').setOrigin(0).setDepth(680);
+    this.add.image(600-extra, 690, `v7_${houseLevel}_porch`).setOrigin(0).setDepth(680);
     this.add.image(720, 761, 'h_stairs').setOrigin(0).setDepth(680);
-    const walls = [part('h_walls',8,106)];
-    const wins = [34,238].map(x => this.add.sprite(x, 137, 'h_window', 0).setOrigin(0));
-    this.door = this.add.sprite(148, 159, 'h_door', 0).setOrigin(0); this.doorF = 0;
-    this.house = this.add.container(600, 465, [...walls, ...wins, this.door, part('h_roof',0,0)]).setDepth(690);
+    const walls = [part(`v7_${houseLevel}_walls`,8,106)];
+    const wins = [34,238+extra*2].map(x => this.add.sprite(x, 137, 'h_window', 0).setOrigin(0));
+    this.door = this.add.sprite(148+extra, 159, 'h_door', 0).setOrigin(0); this.doorF = 0;
+    this.house = this.add.container(600-extra, 465, [...walls, ...wins, this.door, part(`v7_${houseLevel}_roof`,0,0)]).setDepth(690);
     this.sway = []; this.ripples = [];
     for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) {
       const o = objectAt(x, y);
@@ -82,19 +84,20 @@ class Manor extends Phaser.Scene {
 class Inside extends Phaser.Scene { // empty, walkable room
   constructor() { super('inside'); }
   create() {
-    this.add.rectangle(0, 0, 320, 288, 0x5c3e2c).setOrigin(0);
-    this.add.tileSprite(10, 100, 300, 176, 'i_floor').setOrigin(0);
-    this.add.tileSprite(10, 10, 300, 92, 'i_wall').setOrigin(0);
-    [0,308].forEach(x => this.add.tileSprite(x, 8, 12, 272, 'i_trim').setOrigin(0));
-    this.add.tileSprite(160, 6, 320, 12, 'i_trim').setAngle(0);
-    [44,212].forEach(x => { const w = this.add.sprite(x, 22, 'h_window', 0).setOrigin(0).setInteractive(); w.on('pointerdown', () => w.setFrame(w.frame.name ? 0 : 1)); });
-    this.door = this.add.sprite(160, 279, 'i_door', 0); this.doorF = 0;
-    this.me = this.add.image(160, 250, 'hero').setOrigin(.5,.93);
+    const W=houseLevel===2?448:320, H=houseLevel===2?352:288; this.W=W; this.H=H;
+    this.add.rectangle(0, 0, W, H, 0x5c3e2c).setOrigin(0);
+    this.add.tileSprite(10, 100, W-20, H-112, 'i_floor').setOrigin(0);
+    this.add.tileSprite(10, 10, W-20, 92, 'i_wall').setOrigin(0);
+    [0,W-12].forEach(x => this.add.tileSprite(x, 8, 12, H-16, 'i_trim').setOrigin(0));
+    this.add.tileSprite(W/2, 6, W, 12, 'i_trim').setAngle(0);
+    [44,W-108].forEach(x => { const w = this.add.sprite(x, 22, 'h_window', 0).setOrigin(0).setInteractive(); w.on('pointerdown', () => w.setFrame(w.frame.name ? 0 : 1)); });
+    this.door = this.add.sprite(W/2, H-9, 'i_door', 0); this.doorF = 0;
+    this.me = this.add.image(W/2, H-38, 'hero').setOrigin(.5,.93);
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT');
     this.input.on('pointerup', q => { if (opts.tap) this.goal = {x:q.worldX, y:q.worldY}; });
-    const fit = () => this.cameras.main.setZoom(Math.min(2.5, this.scale.width/340, this.scale.height/310)).centerOn(160, 144);
+    const fit = () => this.cameras.main.setZoom(Math.min(2.5, this.scale.width/(W+20), this.scale.height/(H+22))).centerOn(W/2, H/2);
     fit(); this.scale.on('resize', fit);
-    const leave = () => { if (!this.scene.isActive()) return; if (this.me.y < 235) return; this.goal = null; this.me.setPosition(160, 250); this.scene.switch('default'); };
+    const leave = () => { if (!this.scene.isActive()) return; if (this.me.y < H-53 || Math.abs(this.me.x-W/2)>32) return; this.goal = null; this.me.setPosition(W/2, H-38); this.scene.switch('default'); };
     this.input.keyboard.on('keydown-E', leave);
     this.game.events.on('leave', leave);
   }
@@ -104,9 +107,9 @@ class Inside extends Phaser.Scene { // empty, walkable room
     if (dx || dy) this.goal = null;
     else if (this.goal && Math.hypot(this.goal.x-m.x, this.goal.y-m.y) > 4) { dx = this.goal.x-m.x; dy = this.goal.y-m.y; }
     const l = Math.max(1, Math.hypot(dx, dy)), v = 128*Math.min(ms,50)/1000;
-    m.x = Phaser.Math.Clamp(m.x + dx/l*v, 22, 298); m.y = Phaser.Math.Clamp(m.y + dy/l*v, 112, 272);
-    this.doorF = Phaser.Math.Clamp(this.doorF + (m.y >= 235 ? 1 : -1)*ms/100, 0, 3); this.door.setFrame(Math.round(this.doorF));
-    $('use').style.opacity = m.y >= 235 ? 1 : .45;
+    m.x = Phaser.Math.Clamp(m.x + dx/l*v, 22, this.W-22); m.y = Phaser.Math.Clamp(m.y + dy/l*v, 112, H-16);
+    this.doorF = Phaser.Math.Clamp(this.doorF + ((m.y >= this.H-53 && Math.abs(m.x-this.W/2)<32) ? 1 : -1)*ms/100, 0, 3); this.door.setFrame(Math.round(this.doorF));
+    $('use').style.opacity = (m.y >= this.H-53 && Math.abs(m.x-this.W/2)<32) ? 1 : .45;
   }
 }
 
@@ -129,6 +132,8 @@ $('joy').onpointerup = $('joy').onpointercancel = stopStick;
 
 // menus
 const open = id => { const d = $(id); d.hidden = !d.hidden; d.hidden ? game.resume() : game.pause(); };
+$('houseStatus').textContent = houseLevel===1?'Level 1 — Starter Home':'Level 2 — Filipino Bungalow';
+$('upgrade').disabled=houseLevel===2; $('upgrade').onclick=()=>{if(houseLevel===1 && confirm('Upgrade your home to Level 2?')){save('manor7-level',2);location.reload();}};
 $('menuBtn').onclick = () => open('menu');
 $('bagBtn').onclick = () => open('bag');
 document.querySelectorAll('.close').forEach(b => b.onclick = () => open(b.parentElement.id));

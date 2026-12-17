@@ -15,7 +15,7 @@ body{position:fixed;inset:0}button,select{font:inherit;min-width:52px;min-height
 <div class="bar" id="top"><button id="bagBtn">Bag</button><button id="menuBtn">Menu</button></div>
 <div class="bar" id="act"><button id="paint">Color</button><button id="bike">Bike</button><button id="use">Door</button></div>
 <div id="joy"><div id="knob"></div></div>
-<div class="panel" id="menu" hidden><b>Paused</b><label>Graphics <select id="quality"><option>low</option><option>medium</option><option>high</option></select></label><label><input type="checkbox" id="tap"> Tap to move</label><button id="full">Fullscreen</button><button class="close">Resume</button></div>
+<div class="panel" id="menu" hidden><b>Paused</b><span id="houseStatus"></span><button id="upgrade">Upgrade house (free test)</button><label>Graphics <select id="quality"><option>low</option><option>medium</option><option>high</option></select></label><label><input type="checkbox" id="tap"> Tap to move</label><button id="full">Fullscreen</button><button class="close">Resume</button></div>
 <div class="panel" id="bag" hidden><b>Bag</b><span>Empty. Collecting items isn’t built yet.</span><button class="close">Close</button></div>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 <script src="world.js"></script><script src="assets.js"></script><script src="main.js"></script><script src="bike.js"></script></body></html>
